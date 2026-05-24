@@ -75,11 +75,11 @@ void CEditor::Draw()
 
 	ImGui::Begin("Editor");
 
-	const bool bDebugDrawOnly = (CEngine::GetInitFlags() & CEngine::e_Init_DebugDraw_Only) != 0;
+	const bool bIs2D = (CEngine::GetInitFlags() & CEngine::e_Init_2D) != 0;
 
-	if (bDebugDrawOnly)
+	if (bIs2D)
 	{
-		// Debug-draw-only mode: just surface the adjustables, no tabs.
+		// 2D mode: just surface the adjustables, no tabs.
 		CAdjustableCategory::DrawAll();
 
 		CLightEditor::ms_bActive         = false;

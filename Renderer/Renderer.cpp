@@ -54,6 +54,7 @@ float4						CRenderer::ms_GlobalEyePosition = float4(0.f, 0.f, 0.f, 0.f);
 float						CRenderer::ms_GlobalFOV		= 0.f;
 float						CRenderer::ms_GlobalNear	= 0.f;
 float						CRenderer::ms_GlobalFar		= 0.f;
+float						CRenderer::ms_AspectRatio	= 1.f;
 
 float4x4					CRenderer::ms_LastGlobalViewMatrix = 0.f;
 float4x4					CRenderer::ms_LastGlobalProjMatrix = 0.f;
@@ -139,7 +140,9 @@ bool gs_bEnabledBackgroundImage_Saved = false;
 
 void CRenderer::Init()
 {
-	bool bDebugDrawOnly = (CEngine::GetInitFlags() & CEngine::e_Init_DebugDraw_Only) != 0;
+	bool bIs2D = (CEngine::GetInitFlags() & CEngine::e_Init_2D) != 0;
+
+	ms_AspectRatio = CWindow::GetMainWindow()->GetAspectRatio();
 
 	InitBlueNoiseTextures();
 
@@ -153,12 +156,12 @@ void CRenderer::Init()
 	int numProbesY[] = { 16, 16, 8 };
 	int numProbesZ[] = { 8, 8, 4 };
 
-	if (!bDebugDrawOnly)
+	if (!bIs2D)
 		CLightField::Init(numProbesX, numProbesY, numProbesZ);
 
 	CDeferredRenderer::Init();
 
-	if (!bDebugDrawOnly)
+	if (!bIs2D)
 	{
 		CSkybox::Init();
 		CShadowRenderer::Init();
@@ -169,7 +172,7 @@ void CRenderer::Init()
 
 	CDebugDraw::Init();
 
-	if (!bDebugDrawOnly)
+	if (!bIs2D)
 	{
 		CForwardRenderer::Init();
 		CDOF::Init();
@@ -329,7 +332,7 @@ void CRenderer::InitRenderPasses()
 
 	CDebugBackground::Init();
 
-	if ((CEngine::GetInitFlags() & CEngine::e_Init_DebugDraw_Only) == 0)
+	if ((CEngine::GetInitFlags() & CEngine::e_Init_2D) == 0)
 		CLightsManager::InitRenderPasses();
 }
 
@@ -435,12 +438,12 @@ void CRenderer::Process()
 
 void CRenderer::Render()
 {
-	bool bDebugDrawOnly = (CEngine::GetInitFlags() & CEngine::e_Init_DebugDraw_Only) != 0;
+	bool bIs2D = (CEngine::GetInitFlags() & CEngine::e_Init_2D) != 0;
 
 	if (CPhysicsEngine::IsInit())
 		CPhysicsEngine::Run();
 
-	if (!bDebugDrawOnly)
+	if (!bIs2D)
 	{
 		CLightsManager::BuildLightList();
 		CDeferredRenderer::DrawDeferred();
@@ -448,7 +451,7 @@ void CRenderer::Render()
 
 	if (CSchedulerThread::BeginRenderTaskDeclaration())
 	{
-		if (!bDebugDrawOnly)
+		if (!bIs2D)
 		{
 			if (gs_EnableTAA_Saved)
 				CSchedulerThread::AddRenderPass(ERenderPassId::e_TAA);
@@ -456,7 +459,7 @@ void CRenderer::Render()
 			CSchedulerThread::AddRenderPass(ERenderPassId::e_Filmic_Tone_Mapping);
 		}
 
-		if (bDebugDrawOnly && CDebugBackground::IsEnabled())
+		if (bIs2D && CDebugBackground::IsEnabled())
 			CSchedulerThread::AddRenderPass(ERenderPassId::e_Debug_Background);
 
 		// Solid fills go down first so the wireframe pass can overlay sharp
@@ -486,6 +489,8 @@ void CRenderer::Render()
 
 void CRenderer::UpdateGlobalMatrices()
 {
+	ms_AspectRatio = CWindow::GetMainWindow()->GetAspectRatio();
+
 	ms_LastGlobalViewMatrix			= ms_GlobalViewMatrix;
 	ms_LastGlobalProjMatrix			= ms_GlobalProjMatrix;
 	ms_LastGlobalViewProjMatrix		= ms_GlobalViewProjMatrix;
@@ -582,7 +587,7 @@ void CRenderer::UpdateLocalMatrices()
 
 void CRenderer::UpdateBeforeFlush()
 {
-	bool bDebugDrawOnly = (CEngine::GetInitFlags() & CEngine::e_Init_DebugDraw_Only) != 0;
+	bool bIs2D = (CEngine::GetInitFlags() & CEngine::e_Init_2D) != 0;
 
 	CEditor::UpdateBeforeFlush();
 
@@ -594,7 +599,7 @@ void CRenderer::UpdateBeforeFlush()
 	CPacketBuilder::PrepareForFlush();
 	CViewportManager::UpdateBeforeFlush();
 
-	if (!bDebugDrawOnly)
+	if (!bIs2D)
 	{
 		CLightsManager::PrepareForFlush();
 		CShadowRenderer::PrepareForFlush();

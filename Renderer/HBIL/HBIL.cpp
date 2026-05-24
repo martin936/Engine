@@ -185,7 +185,7 @@ void CHBIL::InterleavedHBIL(unsigned int nZBuffer)
 	pregisters.m_ViewMat.transpose();
 
 	float FOV = CRenderer::GetCurrentCamera()->GetFOV();
-	float AR = CWindow::GetMainWindow()->GetAspectRatio();
+	float AR = CRenderer::GetAspectRatio();
 
 	pregisters.m_Params2 = float4(0.f, 0.f, tanf(FOV * 3.141592f / 360.f), tanf(FOV * 3.141592f / 360.f) / AR);
 

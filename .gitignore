@@ -3,6 +3,10 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+# Compiled shaders (built from .frag/.vert/.comp/.rgen/etc. sources by
+# glslangValidator at build time).
+*.spv
+
 # User-specific files
 *.rsuser
 *.suo

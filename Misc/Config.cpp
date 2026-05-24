@@ -230,7 +230,7 @@ void AddLamp(SNewLightDesc* pDesc)
 
 void AddCamera(SNewCameraDesc* pDesc)
 {
-	float fAspectRatio = CWindow::GetMainWindow()->GetAspectRatio();
+	float fAspectRatio = CRenderer::GetAspectRatio();
 
 	CRenderer::GetCurrentCamera()->SetCamera(pDesc->m_fFOV, fAspectRatio, pDesc->m_fNearPlane, pDesc->m_fFarPlane, pDesc->m_Up, pDesc->m_Position, pDesc->m_Target);
 }

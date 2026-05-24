@@ -281,6 +281,14 @@ public:
 		return ms_GlobalFar;
 	}
 
+	// Window aspect ratio (width / height). Refreshed once per frame from the
+	// main window; consumers (cameras, debug draw, text) should read it here
+	// instead of poking the window singleton.
+	static float GetAspectRatio()
+	{
+		return ms_AspectRatio;
+	}
+
 	static bool IsPacketStatic()
 	{
 		return ms_bStaticPacket;
@@ -333,6 +341,7 @@ private:
 	static float					ms_GlobalFOV;
 	static float					ms_GlobalNear;
 	static float					ms_GlobalFar;
+	static float					ms_AspectRatio;
 
 	static float4x4					ms_LastGlobalViewMatrix;
 	static float4x4					ms_LastGlobalProjMatrix;

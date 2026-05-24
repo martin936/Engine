@@ -131,7 +131,7 @@ public:
 	{
 		e_Init_Rendering = 1,
 		e_Init_Rendering_And_Physics = 2,
-		e_Init_DebugDraw_Only = 4
+		e_Init_2D = 4
 	};
 
 	static void Init(void (*pGameplayProcessCallback)(void), int nFlags = e_Init_Rendering);

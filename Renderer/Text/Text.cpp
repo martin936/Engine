@@ -105,7 +105,7 @@ void CTextRenderer::DrawText2D(const char pText[], float x, float y, float fSize
 	const float fX = x * 2.f - 1.f;
 	const float fY = 1.f - y * 2.f;
 
-	const float fAspect = CWindow::GetMainWindow()->GetAspectRatio();
+	const float fAspect = CRenderer::GetAspectRatio();
 
 	// Pixels (font-space) -> clip space. Y uses fSizeY directly; X uses the
 	// same per-pixel scale corrected by the window aspect, so glyphs stay
@@ -179,7 +179,7 @@ void CTextRenderer::DrawText2D(const char pText[], float x, float y, float fSize
 
 void CTextRenderer::DrawText2D(const char pText[], float x, float y, float fSize, float4 color)
 {
-	const float fAR = CWindow::GetMainWindow()->GetAspectRatio();
+	const float fAR = CRenderer::GetAspectRatio();
 	DrawText2D(pText, x, y, fSize, 1.66f * fSize * fAR, color);
 }
 
@@ -201,6 +201,6 @@ void CTextRenderer::DrawCenteredText2D(const char pText[], float fCenterX, float
 
 void CTextRenderer::DrawCenteredText2D(const char pText[], float fCenterX, float fCenterY, float fSize, float4 color)
 {
-	const float fAR = CWindow::GetMainWindow()->GetAspectRatio();
+	const float fAR = CRenderer::GetAspectRatio();
 	DrawCenteredText2D(pText, fCenterX, fCenterY, fSize, 1.66f * fSize * fAR, color);
 }

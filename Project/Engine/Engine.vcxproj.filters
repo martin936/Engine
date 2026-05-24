@@ -348,6 +348,12 @@
     <ClCompile Include="..\..\Renderer\Camera\Camera.cpp">
       <Filter>Engine\Renderer\Camera</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\Renderer\Camera\Camera2D.cpp">
+      <Filter>Engine\Renderer\Camera</Filter>
+    </ClCompile>
+    <ClInclude Include="..\..\Renderer\Camera\Camera2D.h">
+      <Filter>Engine\Renderer\Camera</Filter>
+    </ClInclude>
     <ClCompile Include="..\..\Renderer\Packets\Packet.cpp">
       <Filter>Engine\Renderer\Packets</Filter>
     </ClCompile>
