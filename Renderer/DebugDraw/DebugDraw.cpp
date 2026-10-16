@@ -362,6 +362,28 @@ void CDebugDraw::DrawFilledCircle2D(float2 Origin, float fRadius, float4 Color, 
 }
 
 
+void CDebugDraw::DrawFilledPolygon2D(float2 Center, const float2* pOutline, int nPoints, float4 Color)
+{
+	if (nPoints < 3)
+		return;
+
+	const int kMaxPoints = 256;
+	if (nPoints > kMaxPoints)
+		nPoints = kMaxPoints;
+
+	const bool b2D = Is2DMode();
+
+	float3 outline[kMaxPoints];
+	for (int i = 0; i < nPoints; ++i)
+		outline[i] = b2D ? float3(pOutline[i].x, pOutline[i].y, kDraw2DZ) : ClipToWorld(pOutline[i], kDraw2DZ);
+
+	float3 center = b2D ? float3(Center.x, Center.y, kDraw2DZ) : ClipToWorld(Center, kDraw2DZ);
+
+	PacketList* packets = CPacketBuilder::BuildTriangleFan(center, outline, nPoints, Color, CDebugDraw::UpdateShader);
+	CPacketManager::AddPacketList(*packets, false, e_RenderType_3D_Debug_Alpha);
+}
+
+
 int CDebugDraw::UpdateShader(Packet* packet, void* p_pShaderData)
 {
 	CRenderer::SShaderData* pShaderData = (CRenderer::SShaderData*)p_pShaderData;

@@ -28,6 +28,8 @@ public:
 	static void DrawBox2D(float2 Min, float2 Max, float4 Color);
 	static void DrawFilledBox2D(float2 Min, float2 Max, float4 Color, int nLines = 64);
 	static void DrawFilledCircle2D(float2 Origin, float fRadius, float4 Color, int nSegments = 64);
+	// Triangle fan from Center over the closed outline: the shape must be star-shaped around Center.
+	static void DrawFilledPolygon2D(float2 Center, const float2* pOutline, int nPoints, float4 Color);
 
 	// Screen-space variants: inputs are always clip space ([-1, 1]), regardless
 	// of init mode. Y-aspect compensation is applied to circles so they render
