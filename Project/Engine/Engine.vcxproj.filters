@@ -82,6 +82,9 @@
     <Filter Include="Engine\Physics\Forces">
       <UniqueIdentifier>{d01ba79d-501d-41f6-ab80-3f33e83e508a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Engine\Audio">
+      <UniqueIdentifier>{950b56b8-10e4-4c56-94bb-c66d5936ebf7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Engine\Timer">
       <UniqueIdentifier>{fd2a595e-0f92-4f89-a477-6dc36cd43521}</UniqueIdentifier>
     </Filter>
@@ -410,6 +413,9 @@
     </ClCompile>
     <ClCompile Include="..\..\Physics\Forces\Forces.cpp">
       <Filter>Engine\Physics\Forces</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\Audio\Sound.cpp">
+      <Filter>Engine\Audio</Filter>
     </ClCompile>
     <ClCompile Include="..\..\Timer\Timer.cpp">
       <Filter>Engine\Timer</Filter>
@@ -862,6 +868,9 @@
     </ClInclude>
     <ClInclude Include="..\..\Physics\Forces\Forces.h">
       <Filter>Engine\Physics\Forces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\Audio\Sound.h">
+      <Filter>Engine\Audio</Filter>
     </ClInclude>
     <ClInclude Include="..\..\Timer\Timer.h">
       <Filter>Engine\Timer</Filter>

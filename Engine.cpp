@@ -9,6 +9,7 @@
 #include "Engine/Inputs/Inputs.h"
 #include "Engine/Misc/FileSystem.h"
 #include "Engine/Editor/Adjustables/Adjustables.h"
+#include "Engine/Audio/Sound.h"
 
 
 TimeSpan				CEngine::ms_LastTime;
@@ -67,7 +68,9 @@ void CMainRenderingThread::Run()
 		CEngine::ms_pStartRendering->Wait();
 		CEngine::ms_pStartRendering->Reset();
 
+		CTimerManager::GetCPUTimer("Acquire")->Start();
 		CEngine::StartFrame();
+		CTimerManager::GetCPUTimer("Acquire")->Stop();
 
 		CTimerManager::GetCPUTimer("CPU Frame")->Start();
 		CRenderer::Process();
@@ -75,7 +78,9 @@ void CMainRenderingThread::Run()
 
 		CEngine::EndFrame();
 
+		CTimerManager::GetCPUTimer("Present")->Start();
 		CDeviceManager::FlipScreen();
+		CTimerManager::GetCPUTimer("Present")->Stop();
 
 		CEngine::ms_pRenderingIsDone->Throw();
 	}
@@ -119,25 +124,38 @@ void CMainGameplayThread::Run()
 
 		// Sample DirectInput on the main (HWND-owning) thread before the
 		// gameplay frame reads input state.
+		CTimerManager::GetCPUTimer("Input poll")->Start();
 		CWindow::PollInputs();
+		CTimerManager::GetCPUTimer("Input poll")->Stop();
 
 		// Refresh gamepad slot table and per-pad state for this frame.
-		CGamepad::RefreshConnected();		
+		CTimerManager::GetCPUTimer("Gamepads")->Start();
+		CGamepad::RefreshConnected();
+		CTimerManager::GetCPUTimer("Gamepads")->Stop();
 		
 		CAdjustable::CommitFrameSnapshot();
 		
+		CTimerManager::GetCPUTimer("ImGui CPU")->Start();
 		CImGui_Impl::Draw();
-		
+		CTimerManager::GetCPUTimer("ImGui CPU")->Stop();
+
+		CTimerManager::GetCPUTimer("Render wait")->Start();
 		CEngine::ms_pRenderingIsDone->Wait();
 		CEngine::ms_pRenderingIsDone->Reset();
+		CTimerManager::GetCPUTimer("Render wait")->Stop();
 
+		CTimerManager::GetCPUTimer("Gameplay")->Start();
 		m_pProcessCallback();
+		CTimerManager::GetCPUTimer("Gameplay")->Stop();
 		
 
 		if (CPhysicsEngine::IsInit())
 			CPhysicsEngine::UpdateBeforeFlush();
 
+		CTimerManager::GetCPUTimer("Flush prep")->Start();
 		CRenderer::UpdateBeforeFlush();
+		CTimerManager::GetCPUTimer("Flush prep")->Stop();
+
 		CTimerManager::RefreshTimers();
 
 		CEngine::ms_pStartRendering->Throw();
@@ -201,6 +219,7 @@ void CEngine::Init(void(*pGameplayProcessCallback)(void), int nFlags)
 	CImGui_Impl::Init();
 
 	CGamepad::Init();
+	CSound::Init();
 	CKeyboard::Init();
 	
 	CAdjustable::ReadAdjustables();
@@ -265,6 +284,7 @@ void CEngine::Terminate()
 	CDeviceManager::FlushGPU();
 
 	CKeyboard::Terminate();
+	CSound::Terminate();
 	CGamepad::Terminate();
 
 	CImGui_Impl::Terminate();

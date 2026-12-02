@@ -8,7 +8,15 @@
 #include "Engine/Renderer/RTX/RTX_Utils.h"
 #include "Engine/Renderer/Packets/Packet.h"
 #include "Engine/Timer/Timer.h"
+#include "Engine/Editor/Adjustables/Adjustables.h"
 #include <set>
+#include <algorithm>
+
+// Read on the rendering thread at frame start; a change rebuilds the swapchain (see InitFrame).
+ADJUSTABLE("VSync", bool, gs_bVSync, true, false, true, "Display")
+// Frame pacing tests. 0 keeps the normal choice; modes are 1 FIFO, 2 FIFO relaxed, 3 mailbox, 4 immediate.
+ADJUSTABLE("Present mode override", int, gs_nPresentModeOverride, 0, 0, 4, "Display")
+ADJUSTABLE("Swapchain images override", int, gs_nSwapchainImagesOverride, 0, 0, 4, "Display")
 
 unsigned int CDeviceManager::ms_FrameIndex = 0;
 unsigned int CDeviceManager::ms_SwapchainImageIndex = 0;
@@ -53,6 +61,11 @@ std::vector<VkSemaphore>	g_renderCompleteSemaphores;
 VkFence			g_inFlightFences[CDeviceManager::ms_FrameCount];
 
 bool			g_FirstFrame[CDeviceManager::ms_FrameCount] = { true };
+
+bool			g_bSwapchainVSync = true;		// what the current swapchain was created with.
+int				g_nSwapchainPresentModeOverride = 0;
+int				g_nSwapchainImagesOverride = 0;
+VkPresentModeKHR g_SwapchainPresentMode = VK_PRESENT_MODE_FIFO_KHR;
 
 
 PFN_vkGetBufferDeviceAddressKHR							CDeviceManager::vkGetBufferDeviceAddressKHR;
@@ -288,18 +301,29 @@ VkSurfaceFormatKHR chooseSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>
 }
 
 
-VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes) 
-{
-	for (const auto& availablePresentMode : availablePresentModes) 
-	{
-		if (availablePresentMode == VK_PRESENT_MODE_FIFO_RELAXED_KHR)
-			return availablePresentMode;
-	}
+// In order of preference. VSync on prefers mailbox: no tearing and steadier pacing than FIFO in a window,
+// but the frame rate is uncapped. VSync off prefers a mode that may tear; FIFO is the fallback both ways.
+static const VkPresentModeKHR VSYNC_PRESENT_MODES[]    = { VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_FIFO_RELAXED_KHR };
+static const VkPresentModeKHR NO_VSYNC_PRESENT_MODES[] = { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR };
 
-	for (const auto& availablePresentMode : availablePresentModes)
+
+static const VkPresentModeKHR OVERRIDE_PRESENT_MODES[] = { VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_FIFO_RELAXED_KHR, VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_IMMEDIATE_KHR };
+
+
+VkPresentModeKHR chooseSwapPresentMode(const std::vector<VkPresentModeKHR>& availablePresentModes, bool bVSync, int nOverride) 
+{
+	if (nOverride > 0 && std::find(availablePresentModes.begin(), availablePresentModes.end(), OVERRIDE_PRESENT_MODES[nOverride]) != availablePresentModes.end())
+		return OVERRIDE_PRESENT_MODES[nOverride];
+
+	const VkPresentModeKHR* pPreferredModes = bVSync ? VSYNC_PRESENT_MODES : NO_VSYNC_PRESENT_MODES;
+
+	for (int i = 0; i < 2; i++)
 	{
-		if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
-			return availablePresentMode;
+		for (const auto& availablePresentMode : availablePresentModes)
+		{
+			if (availablePresentMode == pPreferredModes[i])
+				return availablePresentMode;
+		}
 	}
 
 	return VK_PRESENT_MODE_FIFO_KHR;
@@ -659,13 +683,18 @@ bool CDeviceManager::CreateSwapchain(VkPhysicalDevice physicalDevice)
 	SwapChainSupportDetails swapChainSupport = querySwapChainSupport(physicalDevice, ms_pSurface);
 
 	VkSurfaceFormatKHR surfaceFormat = chooseSwapSurfaceFormat(swapChainSupport.formats);
-	VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes);
+	g_bSwapchainVSync = gs_bVSync;
+	g_nSwapchainPresentModeOverride = gs_nPresentModeOverride;
+	g_nSwapchainImagesOverride = gs_nSwapchainImagesOverride;
+
+	VkPresentModeKHR presentMode = chooseSwapPresentMode(swapChainSupport.presentModes, g_bSwapchainVSync, g_nSwapchainPresentModeOverride);
+	g_SwapchainPresentMode = presentMode;
 	VkExtent2D extent = chooseSwapExtent(swapChainSupport.capabilities);
 
 	ms_nWidth = extent.width;
 	ms_nHeight = extent.height;
 
-	uint32_t imageCount = ms_FrameCount;
+	uint32_t imageCount = g_nSwapchainImagesOverride > 0 ? MAX((uint32_t)g_nSwapchainImagesOverride, swapChainSupport.capabilities.minImageCount) : ms_FrameCount;
 
 	if (swapChainSupport.capabilities.maxImageCount > 0 && imageCount > swapChainSupport.capabilities.maxImageCount) 
 	{
@@ -751,13 +780,11 @@ bool CDeviceManager::CreateImageViews()
 }
 
 
-void createSyncObjects(size_t imageCount)
+// Per swapchain image, so they are rebuilt with the swapchain.
+void createImageSemaphores(size_t imageCount)
 {
 	VkSemaphoreCreateInfo semaphoreInfo{};
 	semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-	VkFenceCreateInfo fenceInfo{};
-	fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 
 	g_imageAcquireSemaphores.resize(imageCount, VK_NULL_HANDLE);
 	g_renderCompleteSemaphores.resize(imageCount, VK_NULL_HANDLE);
@@ -776,10 +803,36 @@ void createSyncObjects(size_t imageCount)
 	// index, so we always keep one "spare" outside the per-image pool).
 	VkResult res = vkCreateSemaphore(CDeviceManager::GetDevice(), &semaphoreInfo, nullptr, &g_spareAcquireSemaphore);
 	ASSERT(res == VK_SUCCESS);
+}
+
+
+void destroyImageSemaphores()
+{
+	for (VkSemaphore s : g_imageAcquireSemaphores)
+		vkDestroySemaphore(CDeviceManager::GetDevice(), s, nullptr);
+	g_imageAcquireSemaphores.clear();
+
+	for (VkSemaphore s : g_renderCompleteSemaphores)
+		vkDestroySemaphore(CDeviceManager::GetDevice(), s, nullptr);
+	g_renderCompleteSemaphores.clear();
+
+	if (g_spareAcquireSemaphore != VK_NULL_HANDLE)
+	{
+		vkDestroySemaphore(CDeviceManager::GetDevice(), g_spareAcquireSemaphore, nullptr);
+		g_spareAcquireSemaphore = VK_NULL_HANDLE;
+	}
+}
+
+
+// Per frame in flight; they outlive swapchain rebuilds.
+void createFrameFences()
+{
+	VkFenceCreateInfo fenceInfo{};
+	fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 
 	for (unsigned int i = 0; i < CDeviceManager::ms_FrameCount; i++)
 	{
-		res = vkCreateFence(CDeviceManager::GetDevice(), &fenceInfo, nullptr, &g_inFlightFences[i]);
+		VkResult res = vkCreateFence(CDeviceManager::GetDevice(), &fenceInfo, nullptr, &g_inFlightFences[i]);
 		ASSERT(res == VK_SUCCESS);
 
 		g_FirstFrame[i] = true;
@@ -835,7 +888,8 @@ void CDeviceManager::CreateDevice()
 	// Sized to actual swapchain image count, not ms_FrameCount.
 	uint32_t actualImageCount = 0;
 	vkGetSwapchainImagesKHR(ms_pDevice, ms_pSwapchain, &actualImageCount, nullptr);
-	createSyncObjects(actualImageCount);
+	createImageSemaphores(actualImageCount);
+	createFrameFences();
 
 	CResourceManager::Init();
 	CRenderWorkerThread::Init(1);
@@ -883,29 +937,14 @@ void CDeviceManager::DestroyDevice()
 	CResourceManager::Terminate();	
 	CCommandListManager::Terminate();
 
-	for (VkSemaphore s : g_imageAcquireSemaphores)
-		vkDestroySemaphore(ms_pDevice, s, nullptr);
-	g_imageAcquireSemaphores.clear();
-
-	for (VkSemaphore s : g_renderCompleteSemaphores)
-		vkDestroySemaphore(ms_pDevice, s, nullptr);
-	g_renderCompleteSemaphores.clear();
-
-	if (g_spareAcquireSemaphore != VK_NULL_HANDLE)
-	{
-		vkDestroySemaphore(ms_pDevice, g_spareAcquireSemaphore, nullptr);
-		g_spareAcquireSemaphore = VK_NULL_HANDLE;
-	}
+	destroyImageSemaphores();
 
 	for (unsigned int i = 0; i < CDeviceManager::ms_FrameCount; i++)
 	{
 		vkDestroyFence(ms_pDevice, g_inFlightFences[i], nullptr);
 	}
 
-	for (auto imageView : ms_SwapchainImageViews)
-		vkDestroyImageView(ms_pDevice, imageView, nullptr);
-
-	vkDestroySwapchainKHR(ms_pDevice, ms_pSwapchain, nullptr);
+	DestroySwapchain();
 	vkDestroySurfaceKHR(ms_pInstance, ms_pSurface, nullptr);
 	vkDestroyDevice(ms_pDevice, nullptr);
 
@@ -919,13 +958,63 @@ void CDeviceManager::DestroyDevice()
 
 
 
+const char* CDeviceManager::GetPresentModeName()
+{
+	switch (g_SwapchainPresentMode)
+	{
+	case VK_PRESENT_MODE_FIFO_KHR:         return "FIFO";
+	case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "FIFO relaxed";
+	case VK_PRESENT_MODE_MAILBOX_KHR:      return "Mailbox";
+	case VK_PRESENT_MODE_IMMEDIATE_KHR:    return "Immediate";
+	default:                               return "Other";
+	}
+}
+
+
+unsigned int CDeviceManager::GetSwapchainImageCount()
+{
+	return static_cast<unsigned int>(ms_SwapchainImages.size());
+}
+
+
+void CDeviceManager::DestroySwapchain()
+{
+	for (auto imageView : ms_SwapchainImageViews)
+		vkDestroyImageView(ms_pDevice, imageView, nullptr);
+	ms_SwapchainImageViews.clear();
+	ms_SwapchainImages.clear();
+
+	vkDestroySwapchainKHR(ms_pDevice, ms_pSwapchain, nullptr);
+	ms_pSwapchain = VK_NULL_HANDLE;
+}
+
+
+// Same surface, size and format, new present mode. Render passes look the image view up every frame,
+// so only the swapchain, its views and the per-image semaphores need rebuilding; frame fences are kept.
+void CDeviceManager::RecreateSwapchain()
+{
+	vkDeviceWaitIdle(ms_pDevice);
+
+	destroyImageSemaphores();
+	DestroySwapchain();
+
+	CreateSwapchain(ms_pPhysicalDevice);
+	createImageSemaphores(ms_SwapchainImages.size());
+}
+
+
 void CDeviceManager::InitFrame()
 {
 	VkResult res;
 
+	if (gs_bVSync != g_bSwapchainVSync || gs_nPresentModeOverride != g_nSwapchainPresentModeOverride || gs_nSwapchainImagesOverride != g_nSwapchainImagesOverride)
+		RecreateSwapchain();
+
 	if (!g_FirstFrame[ms_FrameIndex])
 	{
+		CTimerManager::GetCPUTimer("Fence wait")->Start();
 		res = vkWaitForFences(ms_pDevice, 1, &g_inFlightFences[ms_FrameIndex], VK_TRUE, UINT64_MAX);
+		CTimerManager::GetCPUTimer("Fence wait")->Stop();
 		ASSERT(res == VK_SUCCESS);
 	}
 
@@ -937,7 +1026,9 @@ void CDeviceManager::InitFrame()
 	// Acquire signals the spare semaphore. After we know the image, we swap
 	// it into the per-image slot — this gives validation an unambiguous
 	// "imageAcquire[I] was signaled by the acquire that returned I" chain.
+	CTimerManager::GetCPUTimer("Image acquire")->Start();
 	res = vkAcquireNextImageKHR(CDeviceManager::GetDevice(), ms_pSwapchain, UINT64_MAX, g_spareAcquireSemaphore, VK_NULL_HANDLE, &index);
+	CTimerManager::GetCPUTimer("Image acquire")->Stop();
 	ASSERT(res == VK_SUCCESS);
 
 	ms_SwapchainImageIndex = index;

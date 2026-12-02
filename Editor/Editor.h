@@ -92,6 +92,9 @@ public:
 	static void Draw();
 	static void DrawFeatures();
 
+	// 2D mode shows the adjustables, plus the tabs games add here. Adding a name twice keeps the first.
+	static void AddTab(const char* pName, void (*pDraw)());
+
 	static void UpdateBeforeFlush();
 
 	enum EUndoEventType

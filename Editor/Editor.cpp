@@ -38,6 +38,61 @@ EXPORT_EXTERN(int, gs_nWindowWidth)
 EXPORT_EXTERN(int, gs_nWindowHeight)
 
 
+struct SEditorTab
+{
+	const char* m_pName;
+	void        (*m_pDraw)();
+};
+
+static std::vector<SEditorTab>& GetGameTabs()
+{
+	static std::vector<SEditorTab> s_Tabs;
+	return s_Tabs;
+}
+
+
+void CEditor::AddTab(const char* pName, void (*pDraw)())
+{
+	for (const SEditorTab& tab : GetGameTabs())
+	{
+		if (strcmp(tab.m_pName, pName) == 0)
+			return;
+	}
+
+	GetGameTabs().push_back({ pName, pDraw });
+}
+
+
+static void Draw2DTabs()
+{
+	if (GetGameTabs().empty())
+	{
+		CAdjustableCategory::DrawAll();
+		return;
+	}
+
+	if (!ImGui::BeginTabBar("Tabs"))
+		return;
+
+	if (ImGui::BeginTabItem("Adjustables"))
+	{
+		CAdjustableCategory::DrawAll();
+		ImGui::EndTabItem();
+	}
+
+	for (const SEditorTab& tab : GetGameTabs())
+	{
+		if (ImGui::BeginTabItem(tab.m_pName))
+		{
+			tab.m_pDraw();
+			ImGui::EndTabItem();
+		}
+	}
+
+	ImGui::EndTabBar();
+}
+
+
 void CEditor::Init()
 {
 	CExternalized::ReadVariables();
@@ -79,8 +134,7 @@ void CEditor::Draw()
 
 	if (bIs2D)
 	{
-		// 2D mode: just surface the adjustables, no tabs.
-		CAdjustableCategory::DrawAll();
+		Draw2DTabs();
 
 		CLightEditor::ms_bActive         = false;
 		CMaterialEditor::ms_bShouldDraw  = false;

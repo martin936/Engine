@@ -76,9 +76,14 @@ public:
 
 private:
 
+	void UpdateWorst();
+
 	LARGE_INTEGER m_nClockFrequency;
 	LARGE_INTEGER m_nStartTime;
 	LARGE_INTEGER m_nStopTime;
+	LARGE_INTEGER m_nWorstWindowStart;
+	float         m_fWindowWorst;
+	float         m_fLastWorst;     // longest value of the last full second.
 };
 
 

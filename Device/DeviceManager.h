@@ -73,6 +73,8 @@ public:
 	static void FlushGPU();
 
 	static unsigned int GetDeviceWidth() { return ms_nWidth; }
+	static const char*  GetPresentModeName();
+	static unsigned int GetSwapchainImageCount();
 	static unsigned int GetDeviceHeight() { return ms_nHeight; }
 
 #ifdef __VULKAN__
@@ -141,6 +143,8 @@ private:
 	static uint32_t					ms_GraphicsQueueFamilyIndex;
 
 	static bool CreateSwapchain(VkPhysicalDevice physicalDevice);
+	static void DestroySwapchain();
+	static void RecreateSwapchain();
 	static bool	CreateLogicalDevice(VkInstance instance, VkPhysicalDevice physicalDevice, VkSurfaceKHR surface, VkDevice& device);
 	static bool CreateImageViews();
 #endif

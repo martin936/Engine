@@ -511,6 +511,7 @@
     <ClCompile Include="..\..\Threads\Thread.cpp" />
     <ClCompile Include="..\..\Threads\Windows\ThreadWin.cpp" />
     <ClCompile Include="..\..\Timer\Timer.cpp" />
+    <ClCompile Include="..\..\Audio\Sound.cpp" />
     <ClCompile Include="..\..\Timer\Vulkan\TimerVK.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -640,6 +641,7 @@
     <ClInclude Include="..\..\Threads\Thread.h" />
     <ClInclude Include="..\..\Threads\Windows\ThreadWin.h" />
     <ClInclude Include="..\..\Timer\Timer.h" />
+    <ClInclude Include="..\..\Audio\Sound.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
